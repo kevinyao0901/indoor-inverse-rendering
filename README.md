@@ -68,6 +68,10 @@ python audit_photo.py
 
 逐帧消融结果写入 transfer/frames.csv，综合评价写入 handoff18/scores.csv。results/ 保留本次实验记录。
 
+## A 组：样本与 Intrinsic v2
+
+数据整理和 Intrinsic v2 在 [part_a/对接文档.md](part_a/对接文档.md)。其中有 10 个测试场景、每场景 5 帧的清单，以及反照率、光照和内参的读取方式。逐帧数组不在仓库里。预览见 `part_a/results/contact_sheet.jpg`。
+
 ## 数据与引用
 
 - [Hypersim](https://github.com/apple/ml-hypersim)，Roberts 等，ICCV 2021。示例、元数据子集及衍生图像遵循 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。处理包括图像转码、相机参数提取、预测和伪彩可视化。示例为 ai_010_004 / cam_00 / 0045。

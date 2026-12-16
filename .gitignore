@@ -13,3 +13,10 @@ handoff18/
 clouds18/
 transfer/
 /audit*.csv
+
+# Part A arrays are several GB and stay on the machine that generated them.
+part_a/.venv/
+part_a/data/raw/
+part_a/data/samples/
+part_a/results/intrinsic_v2/
+part_a/third_party/

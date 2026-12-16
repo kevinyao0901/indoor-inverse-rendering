@@ -1,0 +1,51 @@
+sample_id,scene_name,camera_name,frame_id,scene_type,notes,split,n_frames_in_trajectory
+ai_010_004_cam_00_frame0000,ai_010_004,cam_00,0,Living room,,test,100
+ai_010_004_cam_00_frame0025,ai_010_004,cam_00,25,Living room,,test,100
+ai_010_004_cam_00_frame0050,ai_010_004,cam_00,50,Living room,,test,100
+ai_010_004_cam_00_frame0074,ai_010_004,cam_00,74,Living room,,test,100
+ai_010_004_cam_00_frame0099,ai_010_004,cam_00,99,Living room,,test,100
+ai_001_010_cam_00_frame0000,ai_001_010,cam_00,0,Kitchen,,test,100
+ai_001_010_cam_00_frame0025,ai_001_010,cam_00,25,Kitchen,,test,100
+ai_001_010_cam_00_frame0050,ai_001_010,cam_00,50,Kitchen,,test,100
+ai_001_010_cam_00_frame0074,ai_001_010,cam_00,74,Kitchen,,test,100
+ai_001_010_cam_00_frame0099,ai_001_010,cam_00,99,Kitchen,,test,100
+ai_014_006_cam_00_frame0000,ai_014_006,cam_00,0,Bedroom,,test,100
+ai_014_006_cam_00_frame0025,ai_014_006,cam_00,25,Bedroom,,test,100
+ai_014_006_cam_00_frame0050,ai_014_006,cam_00,50,Bedroom,,test,100
+ai_014_006_cam_00_frame0074,ai_014_006,cam_00,74,Bedroom,,test,100
+ai_014_006_cam_00_frame0099,ai_014_006,cam_00,99,Bedroom,,test,100
+ai_022_003_cam_00_frame0000,ai_022_003,cam_00,0,Bathroom,,test,100
+ai_022_003_cam_00_frame0025,ai_022_003,cam_00,25,Bathroom,,test,100
+ai_022_003_cam_00_frame0050,ai_022_003,cam_00,50,Bathroom,,test,100
+ai_022_003_cam_00_frame0074,ai_022_003,cam_00,74,Bathroom,,test,100
+ai_022_003_cam_00_frame0099,ai_022_003,cam_00,99,Bathroom,,test,100
+ai_005_010_cam_00_frame0000,ai_005_010,cam_00,0,Dining room,,test,100
+ai_005_010_cam_00_frame0025,ai_005_010,cam_00,25,Dining room,,test,100
+ai_005_010_cam_00_frame0050,ai_005_010,cam_00,50,Dining room,,test,100
+ai_005_010_cam_00_frame0074,ai_005_010,cam_00,74,Dining room,,test,100
+ai_005_010_cam_00_frame0099,ai_005_010,cam_00,99,Dining room,,test,100
+ai_008_007_cam_00_frame0000,ai_008_007,cam_00,0,Office,,test,100
+ai_008_007_cam_00_frame0025,ai_008_007,cam_00,25,Office,,test,100
+ai_008_007_cam_00_frame0050,ai_008_007,cam_00,50,Office,,test,100
+ai_008_007_cam_00_frame0074,ai_008_007,cam_00,74,Office,,test,100
+ai_008_007_cam_00_frame0099,ai_008_007,cam_00,99,Office,,test,100
+ai_024_002_cam_00_frame0000,ai_024_002,cam_00,0,Hall,,test,100
+ai_024_002_cam_00_frame0025,ai_024_002,cam_00,25,Hall,,test,100
+ai_024_002_cam_00_frame0050,ai_024_002,cam_00,50,Hall,,test,100
+ai_024_002_cam_00_frame0074,ai_024_002,cam_00,74,Hall,,test,100
+ai_024_002_cam_00_frame0099,ai_024_002,cam_00,99,Hall,,test,100
+ai_031_008_cam_00_frame0000,ai_031_008,cam_00,0,Hotel lobby,,test,100
+ai_031_008_cam_00_frame0025,ai_031_008,cam_00,25,Hotel lobby,,test,100
+ai_031_008_cam_00_frame0050,ai_031_008,cam_00,50,Hotel lobby,,test,100
+ai_031_008_cam_00_frame0074,ai_031_008,cam_00,74,Hotel lobby,,test,100
+ai_031_008_cam_00_frame0099,ai_031_008,cam_00,99,Hotel lobby,,test,100
+ai_023_005_cam_00_frame0000,ai_023_005,cam_00,0,Restaurant,,test,100
+ai_023_005_cam_00_frame0025,ai_023_005,cam_00,25,Restaurant,,test,100
+ai_023_005_cam_00_frame0050,ai_023_005,cam_00,50,Restaurant,,test,100
+ai_023_005_cam_00_frame0074,ai_023_005,cam_00,74,Restaurant,,test,100
+ai_023_005_cam_00_frame0099,ai_023_005,cam_00,99,Restaurant,,test,100
+ai_041_002_cam_00_frame0000,ai_041_002,cam_00,0,Retail space,,test,100
+ai_041_002_cam_00_frame0025,ai_041_002,cam_00,25,Retail space,,test,100
+ai_041_002_cam_00_frame0050,ai_041_002,cam_00,50,Retail space,,test,100
+ai_041_002_cam_00_frame0074,ai_041_002,cam_00,74,Retail space,,test,100
+ai_041_002_cam_00_frame0099,ai_041_002,cam_00,99,Retail space,,test,100

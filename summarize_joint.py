@@ -8,6 +8,20 @@ import numpy as np
 from part_a import dip_data as data
 
 
+def aggregate(group, cols):
+    normal_keys = {"normal_deg", "normal_unsigned_deg", "plane_deg", "baseline_deg", "gt_facing_fraction"}
+    eligible = [r for r in group if int(r["normal_pixels"]) > 0]
+    means = []
+    for key in cols:
+        rows = eligible if key in normal_keys else group
+        values = [float(r[key]) for r in rows]
+        if not np.isfinite(values).all():
+            raise ValueError(f"Invalid metric: {key}")
+        means.append(np.mean(values) if values else np.nan)
+    better = sum(float(r["normal_deg"]) < float(r["baseline_deg"]) for r in eligible)
+    return [better, len(eligible), *means]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="joint or geometry run folder")
@@ -25,13 +39,9 @@ def main():
     cols = [k for k in rows[0] if k not in ("sample_id","intrinsic","normal_pixels")]
     with (args.folder/"summary.csv").open("w",newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["scene","count","improved",*cols])
+        writer.writerow(["scene","count","improved","normal_frames",*cols])
         for scene, group in [*groups.items(),("mean",rows)]:
-            averages = np.array([[float(r[k]) for k in cols] for r in group])
-            if not np.isfinite(averages).all():
-                raise ValueError(f"Invalid metrics in {scene}")
-            better = sum(float(r["normal_deg"])<float(r["baseline_deg"]) for r in group)
-            writer.writerow([scene,len(group),better,*averages.mean(0)])
+            writer.writerow([scene, len(group), *aggregate(group, cols)])
 
     tiles = []
     for scene, group in groups.items():

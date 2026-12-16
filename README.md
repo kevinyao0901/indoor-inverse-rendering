@@ -6,7 +6,24 @@
 
 ![客厅和斜顶大厅的原始法线、优化法线与真实法线](assets/normal_results.png)
 
-## 联合实验
+## 当前版本 · 143 帧几何对比
+
+默认启用双视图逆深度融合。远景外推用于深度和点云，法线仍在外推前的深度上计算。旧版可用 `python run.py --legacy` 或 `python connect.py --legacy` 复现。[算法与复现步骤](GEOMETRY.md) · [联合接口](JOINT.md)
+
+| 指标 | 旧版 | 新版 |
+|---|---:|---:|
+| 共同有效区域法线有向角误差 | 30.43° | 27.44° |
+| 深度 RMSE | 4.482 m | 3.942 m |
+| 深度 AbsRel | 0.2755 | 0.2244 |
+| 法线有效覆盖率 | 98.42% | 98.18% |
+
+Hypersim 测试划分中的 41 个场景用于开发期复测。法线有 142 帧可计算，132 帧改善，按场景均值统计为 40/41。深度有 92/143 帧改善。超过 18 米的预测会做经验外推，仍有远景误差及法线正反方向问题。
+
+[实验汇总](results/geometry143/summary.csv) · [逐帧结果](results/geometry143/per_frame.csv) · [分场景结果](results/geometry143/scenes.csv) · [样本清单](results/geometry143/manifest.csv)
+
+![深度与法线增强前后对比](results/geometry143/compare.jpg)
+
+## 旧版联合实验
 
 [联合运行说明](JOINT.md) 介绍如何在同一批输入上运行 Intrinsic v2、Retinex 和深度法线估计。默认读取 10 个场景的 50 帧清单，另提供 3 个场景的 9 帧留出清单。下方原实验使用独立的预处理和评价流程，数值应分开解读。
 

@@ -133,9 +133,15 @@ def process(path,out,args,model):
         save(name+'_shading',srgb(s/max(np.percentile(s,99),1e-6)))
     if model is not None:
         start = time.perf_counter()
-        z = model.infer_image(bgr,args.size)
+        if args.enhanced:
+            from geometry_v2 import reconstruct
+            z, xyz, n, valid, data['extrapolated'] = reconstruct(
+                model, bgr, args.size, K, args.normals)
+        else:
+            z = model.infer_image(bgr,args.size)
+            xyz,n,valid = geometry(z,K,args.normals)
+        info['enhanced'] = args.enhanced
         info['inference_seconds'] = time.perf_counter()-start
-        xyz,n,valid = geometry(z,K,args.normals)
         info['normal_method'] = args.normals
         data.update(depth=z,normal=n,valid=valid)
         info.update(size=args.size,valid_fraction=float(valid.mean()))
@@ -156,11 +162,17 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('input',type=Path,nargs='?',default=ROOT/'assets/room.png')
     p.add_argument('--out',type=Path,default=ROOT/'output')
-    p.add_argument('--size',type=int,default=392)
+    p.add_argument('--size',type=int)
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--enhanced", action="store_true", help="flip fusion and far-depth extrapolation (default)")
+    mode.add_argument("--legacy", dest="enhanced", action="store_false", help="previous single-pass geometry")
+    p.set_defaults(enhanced=True)
     p.add_argument('--K',type=float,nargs=4)
     p.add_argument('--baseline',action='store_true')
     p.add_argument('--normals',choices=['baseline','plane','room'],default='room')
     args = p.parse_args()
+    if args.size is None:
+        args.size = 518 if args.enhanced else 392
     src = args.input
     files = [src] if src.is_file() else sorted(f for f in src.rglob('*') if f.is_file() and
              (f.suffix.lower() in ('.jpg','.jpeg','.png') or f.name.endswith('.color.hdf5'))

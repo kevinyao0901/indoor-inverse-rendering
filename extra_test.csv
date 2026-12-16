@@ -1,0 +1,10 @@
+sample_id,scene_name,camera_name,frame_id,scene_type,notes,split,n_frames_in_trajectory
+ai_030_001_cam_00_frame0000,ai_030_001,cam_00,0,Kitchen,,test,100
+ai_030_001_cam_00_frame0050,ai_030_001,cam_00,50,Kitchen,,test,100
+ai_030_001_cam_00_frame0099,ai_030_001,cam_00,99,Kitchen,,test,100
+ai_041_006_cam_00_frame0000,ai_041_006,cam_00,0,Art gallery,,test,100
+ai_041_006_cam_00_frame0050,ai_041_006,cam_00,50,Art gallery,,test,100
+ai_041_006_cam_00_frame0099,ai_041_006,cam_00,99,Art gallery,,test,100
+ai_053_007_cam_00_frame0000,ai_053_007,cam_00,0,Lecture theater,,test,100
+ai_053_007_cam_00_frame0050,ai_053_007,cam_00,50,Lecture theater,,test,100
+ai_053_007_cam_00_frame0099,ai_053_007,cam_00,99,Lecture theater,,test,100

@@ -7,11 +7,15 @@ def unit(a):
     return a / np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-10)
 
 
-def planes(z,K,valid,original,radius=24):
+def planes(z,K,valid,original,radius=24,projection=None):
     # For a plane, 1/Z is affine in pixel coordinates. Fit over square windows.
     fx,fy,cx,cy=K
     y,x=np.indices(z.shape,dtype='f')
     d=1/np.maximum(z,1e-6)
+    # For a projective ray T[u,v,1], ray_z / Z is affine on a plane.
+    if projection is not None:
+        inv = np.linalg.inv(projection)
+        d = (d*(projection[2,0]*x+projection[2,1]*y+projection[2,2])).astype('f')
     total=np.zeros_like(original)
     weight=np.zeros_like(z)
     for r in sorted(set([max(2,radius//3),radius,2*radius])):
@@ -30,6 +34,9 @@ def planes(z,K,valid,original,radius=24):
         conf[:r]=conf[-r:]=0
         conf[:,:r]=conf[:,-r:]=0
         n=unit(np.stack((-fx*mx,-fy*my,(x-cx)*mx+(y-cy)*my-avg),axis=-1))
+        if projection is not None:
+            coeff = np.stack((mx,my,avg-x*mx-y*my),axis=-1)
+            n = unit(-coeff @ inv).astype('f')
         t=round(.8*r)
         for i,j in ((0,0),(t,t),(t,-t),(-t,t),(-t,-t)):
             def shift(a):return np.roll(a,(i,j),axis=(0,1))

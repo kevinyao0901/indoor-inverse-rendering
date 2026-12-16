@@ -41,10 +41,14 @@ def retinex(rgb):
         yield label,a/scale,s*scale
 
 
-def geometry(z,K,method='room'):
+def geometry(z,K,method='room',projection=None,stages=None):
     fx,fy,cx,cy = K
     v,u = np.indices(z.shape,dtype=np.float32)
     rays = np.stack(((u-cx)/fx,(v-cy)/fy,np.ones_like(z)),axis=-1)
+    if projection is not None:
+        pixels = np.stack((u,v,np.ones_like(z)),axis=-1)
+        rays = pixels @ projection.T
+        rays = (rays / rays[...,2:]).astype('f')
     xyz = rays*z[...,None]
     # Smooth relative depth errors only for derivatives. Keep raw XYZ for PLY.
     smooth = np.exp(cv2.bilateralFilter(np.log(np.maximum(z,1e-6)).astype('f'),9,.025,2.5))
@@ -65,9 +69,13 @@ def geometry(z,K,method='room'):
     normals = np.zeros_like(xyz)
     normals[1:-1,1:-1] = n
     normals[~valid] = 0
+    if stages is not None:
+        stages['baseline'] = normals
     if method != 'baseline':
         from refine import planes, room_axes
-        normals = planes(z,K,valid,normals,max(2,round(z.shape[1]/64)))
+        normals = planes(z,K,valid,normals,max(2,round(z.shape[1]/64)),projection)
+        if stages is not None:
+            stages['plane'] = normals.copy()
         if method == 'room':
             adjusted = room_axes(normals,valid)
             facing = (adjusted*rays).sum(-1)<0

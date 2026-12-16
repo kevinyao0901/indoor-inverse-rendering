@@ -162,7 +162,7 @@ def si_mse(prediction: np.ndarray, target: np.ndarray, mask: np.ndarray) -> floa
 
 
 def load_sample(sid: str) -> dict:
-    """Load everything part B and part C need for one frame."""
+    """Load inputs, calibration and reference data for one frame."""
     folder = sample_dir(sid)
     intrinsics = read_json(folder / "intrinsics.json")
     tonemap = read_json(folder / "tonemap.json")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import ssl
 import sys
+import argparse
 import time
 import urllib.parse
 import zipfile
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dip_data import FINAL_MODALITIES, GEOMETRY_MODALITIES, MANIFEST, RAW
 
 ZIP_URL = "https://docs-assets.developer.apple.com/ml-research/datasets/hypersim/v1/scenes/{scene}.zip"
-SSL_CONTEXT = ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+SSL_CONTEXT = ssl.create_default_context()
 # One request per frame. zipfile will not read past the member.
 zipfile.ZipExtFile.MIN_READ_SIZE = 8 * 1024 * 1024
 
@@ -71,13 +72,11 @@ class RangeFile:
                     headers={"Range": f"bytes={start}-{end}", "Connection": "keep-alive"},
                 )
                 response = self.conn.getresponse()
-                data = response.read()
+                data = response.read(expected + 1)
                 if response.status != 206:
                     raise RuntimeError(f"expected HTTP 206, got {response.status}")
-                if len(data) > expected:
-                    data = data[:expected]
-                if not data:
-                    raise RuntimeError("empty range response")
+                if len(data) != expected:
+                    raise RuntimeError("unexpected range size")
                 return data
             except Exception as error:  # reconnect and retry; the CDN drops idle sockets
                 last_error = error
@@ -149,7 +148,10 @@ def extract_scene(scene: str, members: list[str]) -> list[str]:
 
 
 def main() -> None:
-    manifest = pd.read_csv(MANIFEST)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    args = parser.parse_args()
+    manifest = pd.read_csv(args.manifest)
     missing = []
     for scene, group in manifest.groupby("scene_name", sort=False):
         members = []

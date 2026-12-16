@@ -1,0 +1,5 @@
+-r requirements.txt
+-r part_a/requirements.txt
+torchvision
+geffnet
+intrinsic @ git+https://github.com/compphoto/Intrinsic.git

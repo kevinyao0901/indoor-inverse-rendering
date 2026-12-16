@@ -9,6 +9,7 @@ scale the decomposition network actually explains.
 from __future__ import annotations
 
 import sys
+import argparse
 from pathlib import Path
 
 import h5py
@@ -231,7 +232,10 @@ def prepare_one(row: pd.Series, cameras: pd.DataFrame) -> dict:
 
 
 def main() -> None:
-    manifest = pd.read_csv(MANIFEST)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    args = parser.parse_args()
+    manifest = pd.read_csv(args.manifest)
     cameras = pd.read_csv(METADATA / "metadata_camera_parameters.csv").set_index("scene_name")
     for record in manifest.to_dict("records"):
         prepare_one(pd.Series(record), cameras)

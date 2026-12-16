@@ -139,6 +139,7 @@ def write_prediction(folder: Path, image: np.ndarray, prediction: dict, extra: d
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--seed", type=int, default=42, help="seed for per-image ordinal sampling")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
     parser.add_argument("--limit", type=int, default=0, help="process only the first N manifest rows, 0 means all")
     parser.add_argument("--only", default="", help="process this sample_id and skip the rest of the manifest")
@@ -149,6 +150,7 @@ def main() -> None:
         default=[],
         help="extra sRGB photos, for the selfie mentioned in M1",
     )
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
 
     device = pick_device(args.device)
@@ -157,7 +159,7 @@ def main() -> None:
 
     models = load_models("v2", device=device)
 
-    manifest = pd.read_csv(MANIFEST)
+    manifest = pd.read_csv(args.manifest)
     if args.only:
         manifest = manifest[manifest["sample_id"] == args.only]
         if manifest.empty:
@@ -168,6 +170,8 @@ def main() -> None:
     for record in manifest.to_dict("records"):
         sid = record["sample_id"]
         image = load_rgb(sample_dir(sid) / "input.png")
+        np.random.seed(args.seed)
+        torch.manual_seed(args.seed)
         print(f"running {sid} {image.shape[1]}x{image.shape[0]}")
         prediction = decompose(models, image, device)
         write_prediction(
@@ -176,6 +180,7 @@ def main() -> None:
             prediction,
             {
                 "sample_id": sid,
+                "seed": args.seed,
                 "scene_name": record["scene_name"],
                 "camera_name": record["camera_name"],
                 "frame_id": int(record["frame_id"]),

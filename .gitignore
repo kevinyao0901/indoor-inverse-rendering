@@ -1,0 +1,15 @@
+upstream/
+deps/
+*.pth
+*.npz
+*.ply
+*.hdf5
+*.zip
+__pycache__/
+.venv/
+.env
+output/
+handoff18/
+clouds18/
+transfer/
+/audit*.csv

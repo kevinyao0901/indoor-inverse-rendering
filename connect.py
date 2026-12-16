@@ -17,7 +17,7 @@ def projection(cam):
     return np.diag([1, -1, -1]) @ cam["M_cam_from_uv"] @ uv
 
 
-def predict(s, model, size, out, cloud):
+def predict(s, model, size, out, cloud, enhanced=True):
     cam = s["intrinsics"]
     h, w = cam["height"], cam["width"]
     bgr = cv2.imdecode(np.fromfile(s["input_png"], np.uint8), cv2.IMREAD_COLOR)
@@ -27,16 +27,23 @@ def predict(s, model, size, out, cloud):
     if not np.allclose(rgb, s["input"], atol=.501/255):
         raise ValueError("input.png differs from input_srgb.npy")
     linear = rgb ** s["tonemap"]["gamma"]
-    z = model.infer_image(bgr, size)
     K = [cam["fx"], cam["fy"], cam["cx"]-.5, cam["cy"]-.5]
     T = projection(cam)
     stages = {}
-    xyz, normal, valid = geometry(z, K, projection=T, stages=stages)
+    if enhanced:
+        from geometry_v2 import reconstruct
+        z, xyz, normal, valid, extrapolated = reconstruct(
+            model, bgr, size, K, projection=T, stages=stages)
+    else:
+        z = model.infer_image(bgr, size)
+        xyz, normal, valid = geometry(z, K, projection=T, stages=stages)
     np.testing.assert_allclose(xyz, data.backproject(z, cam), atol=2e-5)
     if cloud:
         write_cloud(out/"cloud.ply", xyz, bgr[:, :, ::-1])
     result = dict(K=np.array(K), projection=T, rgb=linear, depth=z,
                   normal=normal, baseline=stages['baseline'], plane=stages['plane'], valid=valid & s["valid_mask"].astype(bool))
+    if enhanced:
+        result["extrapolated"] = extrapolated
     for name, a, l in retinex(linear):
         result[name+"_albedo"] = a
         result[name+"_shading"] = l
@@ -55,14 +62,17 @@ def combine(s, result, pred):
     md = mask & np.isfinite(gt) & (gt > 0)
     diff = result["depth"][md]-gt[md]
     rays = data.camera_rays_opencv(s["intrinsics"], *mask.shape)
-    facing = np.mean((rays[m]*truth).sum(-1) < 0)
+    # Some public frames have no unit-length reference normals.
+    def angular(cos):
+        return np.degrees(np.arccos(cos.clip(-1, 1))).mean() if cos.size else np.nan
+    facing = np.mean((rays[m]*truth).sum(-1) < 0) if cosine.size else np.nan
     scores = dict(gt_facing_fraction=facing, sample_id=s["sample_id"], intrinsic=pred is not None,
-                  normal_deg=np.degrees(np.arccos(cosine.clip(-1, 1))).mean(),
+                  normal_deg=angular(cosine),
                   depth_rmse_m=np.sqrt(np.mean(diff**2)), depth_absrel=np.mean(abs(diff)/gt[md]))
-    scores["normal_unsigned_deg"] = np.degrees(np.arccos(np.abs(cosine).clip(0, 1))).mean()
+    scores["normal_unsigned_deg"] = angular(np.abs(cosine))
     for stage in ("baseline", "plane"):
         cos = (result[stage][m]*truth).sum(-1)
-        scores[stage+"_deg"] = np.degrees(np.arccos(cos.clip(-1, 1))).mean()
+        scores[stage+"_deg"] = angular(cos)
     scores["normal_pixels"] = int(m.sum())
     methods = ["ssr", "msr"]
     if pred is not None:
@@ -96,13 +106,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", action="append", help="repeat for several sample IDs")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--size", type=int, default=392)
+    parser.add_argument("--size", type=int)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--enhanced", action="store_true", help="flip fusion and far-depth extrapolation (default)")
+    mode.add_argument("--legacy", dest="enhanced", action="store_false", help="previous single-pass geometry")
+    parser.set_defaults(enhanced=True)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--cloud", action="store_true")
     parser.add_argument("--geometry-only", action="store_true", help="skip Intrinsic inputs")
     parser.add_argument("--reuse-geometry", type=Path, help="load cached results from a geometry-only run")
     parser.add_argument("--manifest", type=Path, default=data.MANIFEST)
     args = parser.parse_args()
+    if args.size is None:
+        args.size = 518 if args.enhanced else 392
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
     cv2.setNumThreads(3)
@@ -123,6 +139,8 @@ def main():
     if not ids:
         parser.error("Empty selection")
     dest = args.out or ROOT/"output"/("geometry" if args.geometry_only else "joint")
+    if args.enhanced and args.out is None:
+        dest = dest.with_name(dest.name + "_enhanced")
     for sid in ids:
         paths = [data.sample_dir(sid)/"input.png"]
         if not args.geometry_only:
@@ -142,10 +160,12 @@ def main():
         if args.reuse_geometry:
             with np.load(args.reuse_geometry/sid/"result.npz") as cached:
                 result = dict(cached)
+            if ("extrapolated" in result) != args.enhanced:
+                parser.error("Cached geometry mode mismatch. Use --legacy for old caches or rebuild geometry.")
             np.testing.assert_allclose(result["projection"], projection(s["intrinsics"]))
             np.testing.assert_allclose(result["rgb"], (np.rint(s["input"]*255)/255)**s["tonemap"]["gamma"], atol=1e-6)
         else:
-            result = predict(s, model, args.size, out, args.cloud)
+            result = predict(s, model, args.size, out, args.cloud, args.enhanced)
         if pred is not None:
             original = data.result_dir(sid)/"input.png"
             if original.exists():

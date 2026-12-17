@@ -1,14 +1,37 @@
 # 室内场景逆渲染 | Indoor Inverse Rendering
 
-从一张室内照片估计反照率、光照亮度、深度和表面法线，并导出彩色点云。使用 Retinex 和预训练的 Depth Anything V2，在反深度图上拟合多尺度局部平面，再用房间主方向修正法线。无需额外训练。
+默认从一张 RGB 图像估计深度和法线。Depth Anything V2 负责深度与点云，DSINE 在原尺寸和 1.25 倍尺寸分别对原图与水平镜像推理。联合流程还输出 Intrinsic v2 和 Retinex 的反照率与光照。无需训练。
+
+## 正式方案 · 多尺度 DSINE
+
+在 Hypersim 测试划分的 41 个场景、143 帧中，142 帧有符合原长度阈值的法线真值。用相同有效像素计算各帧有向角误差，再对帧等权平均。样本用于开发复测，未验证与预训练数据的重叠情况。
+
+| 单图方法 | 平均角误差 |
+|---|---:|
+| 深度反算法线 | 27.52° |
+| DSINE 单次预测 | 18.60° |
+| 原尺寸与镜像融合 | 18.43° |
+| **多尺度 DSINE（默认）** | **18.25°** |
+
+单图模式中有 6 帧的均值仍超过 90°。最严重的失败样本见下图末行。法线统一朝向相机，可能与原网格的表面方向相反。
+
+[安装与复现](NORMALS.md) · [联合接口](JOINT.md) · [汇总](results/normals143/summary.csv) · [逐帧数据](results/normals143/scores.csv) · [分场景结果](results/normals143/scenes.csv)
+
+![多尺度法线及有向角误差](results/normals143/multiscale.jpg)
+
+## 拓展实验 · 同场景朝向校准
+
+每个场景额外使用 8 张有法线标注的参考帧，共 328 帧，还需要渲染物体编号和相机姿态。辅助有向角误差 **11.84°** 仅适用于这一额外输入条件。默认不启用，结果保存在独立的 `normal_mesh` 字段。详见[实验说明](ORIENTATION.md)、[参考清单](results/normals143/calibration.csv)和[校准对比图](results/normals143/compare.jpg)。
+
+## 历史实验
 
 [实验报告 PDF](results/report.pdf) · [逐帧数据](results/scores.csv) · [分场景结果](results/scenes.csv) · [六场景对比图](assets/overview.jpg)
 
 ![客厅和斜顶大厅的原始法线、优化法线与真实法线](assets/normal_results.png)
 
-## 当前版本 · 143 帧几何对比
+## 上一版 · 143 帧几何对比
 
-默认启用双视图逆深度融合。远景外推用于深度和点云，法线仍在外推前的深度上计算。旧版可用 `python run.py --legacy` 或 `python connect.py --legacy` 复现。[算法与复现步骤](GEOMETRY.md) · [联合接口](JOINT.md)
+使用 `--enhanced` 可复现上一版双视图逆深度融合。远景外推用于深度和点云，法线仍在外推前的深度上计算。旧版可用 `python run.py --legacy` 或 `python connect.py --legacy` 复现。[算法与复现步骤](GEOMETRY.md) · [联合接口](JOINT.md)
 
 | 指标 | 旧版 | 新版 |
 |---|---:|---:|
@@ -71,7 +94,7 @@ python verify.py
 python run.py --baseline
 ```
 
-完整推理需要安装与本机匹配的 [PyTorch 和 torchvision](https://pytorch.org/get-started/locally/)。实验环境使用 PyTorch 2.11.0 和 torchvision 0.26.0。以下命令在仓库根目录执行，需安装 Git 和 curl（Windows 可使用 curl.exe）。
+默认方案需要 CUDA、Python 3.12 和 [DSINE 源码及权重](NORMALS.md)。请先按该文档安装 DSINE。若只运行深度几何版，使用 `python run.py --enhanced`。完整推理需要安装与本机匹配的 [PyTorch 和 torchvision](https://pytorch.org/get-started/locally/)。实验环境使用 PyTorch 2.11.0 和 torchvision 0.26.0。以下命令在仓库根目录执行，需安装 Git 和 curl（Windows 可使用 curl.exe）。
 
 ```bash
 git clone https://github.com/DepthAnything/Depth-Anything-V2.git upstream
@@ -80,7 +103,7 @@ curl -fL https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim
 python run.py
 ```
 
-默认使用 assets/room.png 及同名 JSON 内参。程序在加载权重前检查 SHA-256。处理自有图像可运行 `python run.py path/to/image.jpg --out output`。同名 JSON 的 K 依次为 fx、fy、cx、cy，单位为像素。缺省内参为近似值。法线方法可选 `--normals baseline`、`--normals plane`、`--normals room`（默认）。
+默认使用 assets/room.png 及同名 JSON 内参。程序在加载权重前检查 SHA-256。处理自有图像可运行 `python run.py path/to/image.jpg --out output`。同名 JSON 的 K 依次为 fx、fy、cx、cy，单位为像素。缺省内参为近似值。要单独复现几何法线，可选 `--normals baseline`、`--normals plane`、`--normals room`。
 
 输出目录含预览图、cloud.ply、meta.json 及 result.npz。depth 表示轴向深度（米），normal 使用右、下、前为正的相机坐标系并朝向相机，valid 是法线有效掩码。数值评价请用浮点数组。
 

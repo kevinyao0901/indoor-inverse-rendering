@@ -17,7 +17,7 @@ def projection(cam):
     return np.diag([1, -1, -1]) @ cam["M_cam_from_uv"] @ uv
 
 
-def predict(s, model, size, out, cloud, enhanced=True):
+def predict(s, model, size, out, cloud, enhanced=True, direct=None, multiscale=False):
     cam = s["intrinsics"]
     h, w = cam["height"], cam["width"]
     bgr = cv2.imdecode(np.fromfile(s["input_png"], np.uint8), cv2.IMREAD_COLOR)
@@ -42,6 +42,11 @@ def predict(s, model, size, out, cloud, enhanced=True):
         write_cloud(out/"cloud.ply", xyz, bgr[:, :, ::-1])
     result = dict(K=np.array(K), projection=T, rgb=linear, depth=z,
                   normal=normal, baseline=stages['baseline'], plane=stages['plane'], valid=valid & s["valid_mask"].astype(bool))
+    if direct is not None:
+        from direct_normal import two_view
+        result["normal_geometry"] = normal
+        result["normal"] = two_view(direct, bgr, K, xyz, valid, normal, multiscale)
+        result["multiscale"] = np.array(multiscale)
     if enhanced:
         result["extrapolated"] = extrapolated
     for name, a, l in retinex(linear):
@@ -65,11 +70,18 @@ def combine(s, result, pred):
     # Some public frames have no unit-length reference normals.
     def angular(cos):
         return np.degrees(np.arccos(cos.clip(-1, 1))).mean() if cos.size else np.nan
-    facing = np.mean((rays[m]*truth).sum(-1) < 0) if cosine.size else np.nan
+    front = (rays[m]*truth).sum(-1) < 0
+    facing = np.mean(front) if cosine.size else np.nan
     scores = dict(gt_facing_fraction=facing, sample_id=s["sample_id"], intrinsic=pred is not None,
                   normal_deg=angular(cosine),
                   depth_rmse_m=np.sqrt(np.mean(diff**2)), depth_absrel=np.mean(abs(diff)/gt[md]))
     scores["normal_unsigned_deg"] = angular(np.abs(cosine))
+    if "normal_geometry" in result:
+        # Diagnostic only: reorient the reference, never the prediction.
+        scores["normal_visible_deg"] = angular(np.where(front, cosine, -cosine))
+        scores["geometry_deg"] = angular((result["normal_geometry"][m]*truth).sum(-1))
+    if "normal_mesh" in result:
+        scores["calibrated_mesh_deg"] = angular((result["normal_mesh"][m]*truth).sum(-1))
     for stage in ("baseline", "plane"):
         cos = (result[stage][m]*truth).sum(-1)
         scores[stage+"_deg"] = angular(cos)
@@ -107,16 +119,14 @@ def main():
     parser.add_argument("--only", action="append", help="repeat for several sample IDs")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--size", type=int)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--enhanced", action="store_true", help="flip fusion and far-depth extrapolation (default)")
-    mode.add_argument("--legacy", dest="enhanced", action="store_false", help="previous single-pass geometry")
-    parser.set_defaults(enhanced=True)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--cloud", action="store_true")
     parser.add_argument("--geometry-only", action="store_true", help="skip Intrinsic inputs")
     parser.add_argument("--reuse-geometry", type=Path, help="load cached results from a geometry-only run")
+    parser.add_argument("--orientation-refs", type=Path, help="Separate labelled reference manifest for optional mesh orientation")
     parser.add_argument("--manifest", type=Path, default=data.MANIFEST)
-    args = parser.parse_args()
+    from normal_options import parse_modes
+    args = parse_modes(parser)
     if args.size is None:
         args.size = 518 if args.enhanced else 392
     if args.limit is not None and args.limit < 1:
@@ -131,6 +141,10 @@ def main():
             if sid in ids:
                 parser.error(f"Duplicate sample ID: {sid}")
             ids.append(sid)
+    orientation = None
+    if args.orientation_refs:
+        from orientation import SceneOrientation
+        orientation = SceneOrientation(args.orientation_refs, args.manifest)
     if args.only:
         if set(args.only)-set(ids):
             parser.error("Unknown sample ID")
@@ -141,6 +155,12 @@ def main():
     dest = args.out or ROOT/"output"/("geometry" if args.geometry_only else "joint")
     if args.enhanced and args.out is None:
         dest = dest.with_name(dest.name + "_enhanced")
+    if args.direct_normals and args.out is None:
+        dest = dest.with_name(dest.name + "_direct")
+    if args.multiscale_normals and args.out is None:
+        dest = dest.with_name(dest.name + "_multi")
+    if orientation and args.out is None:
+        dest = dest.with_name(dest.name + "_refs")
     for sid in ids:
         paths = [data.sample_dir(sid)/"input.png"]
         if not args.geometry_only:
@@ -151,6 +171,10 @@ def main():
     if args.reuse_geometry and (args.cloud or args.geometry_only or args.reuse_geometry.resolve()==dest.resolve()):
         parser.error("Reuse requires a separate joint output directory and no --cloud")
     model = None if args.reuse_geometry else load_model()
+    direct = None
+    if args.direct_normals and not args.reuse_geometry:
+        from direct_normal import load_direct
+        direct = load_direct()
     rows = []
     for sid in ids:
         s = data.load_sample(sid)
@@ -160,18 +184,25 @@ def main():
         if args.reuse_geometry:
             with np.load(args.reuse_geometry/sid/"result.npz") as cached:
                 result = dict(cached)
+            result.pop("normal_mesh", None)
+            if bool(result.get("multiscale", False)) != args.multiscale_normals:
+                parser.error("Cached geometry differs from --multiscale-normals")
+            if ("normal_geometry" in result) != args.direct_normals:
+                parser.error("Cached geometry mode differs from --direct-normals")
             if ("extrapolated" in result) != args.enhanced:
                 parser.error("Cached geometry mode mismatch. Use --legacy for old caches or rebuild geometry.")
             np.testing.assert_allclose(result["projection"], projection(s["intrinsics"]))
             np.testing.assert_allclose(result["rgb"], (np.rint(s["input"]*255)/255)**s["tonemap"]["gamma"], atol=1e-6)
         else:
-            result = predict(s, model, args.size, out, args.cloud, args.enhanced)
+            result = predict(s, model, args.size, out, args.cloud, args.enhanced, direct, args.multiscale_normals)
         if pred is not None:
             original = data.result_dir(sid)/"input.png"
             if original.exists():
                 img = cv2.imdecode(np.fromfile(original, np.uint8), cv2.IMREAD_COLOR)
                 if img is None or not np.allclose(img[:,:,::-1]/255.,s["input"],atol=.501/255):
                     raise ValueError(f"Stale Intrinsic prediction for {sid}")
+        if orientation:
+            result["normal_mesh"] = orientation.correct(sid, result["normal"], s["intrinsics"])
         scores = combine(s, result, pred)
         np.savez(out/"result.npz", **result)
         rows.append(scores)

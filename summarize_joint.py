@@ -9,7 +9,8 @@ from part_a import dip_data as data
 
 
 def aggregate(group, cols):
-    normal_keys = {"normal_deg", "normal_unsigned_deg", "plane_deg", "baseline_deg", "gt_facing_fraction"}
+    normal_keys = {"normal_deg", "normal_unsigned_deg", "plane_deg", "baseline_deg", "gt_facing_fraction",
+                   "normal_visible_deg", "geometry_deg", "calibrated_mesh_deg"}
     eligible = [r for r in group if int(r["normal_pixels"]) > 0]
     means = []
     for key in cols:

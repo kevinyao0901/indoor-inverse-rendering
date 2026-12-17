@@ -105,7 +105,7 @@ def load_model():
     return m.eval().to('cuda' if torch.cuda.is_available() else 'cpu')
 
 
-def process(path,out,args,model):
+def process(path,out,args,model,direct=None):
     out.mkdir(parents=True,exist_ok=True)
     x = read_rgb(path)
     h,w = x.shape[:2]
@@ -140,9 +140,13 @@ def process(path,out,args,model):
         else:
             z = model.infer_image(bgr,args.size)
             xyz,n,valid = geometry(z,K,args.normals)
+        if direct is not None:
+            from direct_normal import two_view
+            data["normal_geometry"] = n
+            n = two_view(direct, bgr, K, xyz, valid, n, args.multiscale_normals)
         info['enhanced'] = args.enhanced
         info['inference_seconds'] = time.perf_counter()-start
-        info['normal_method'] = args.normals
+        info['normal_method'] = ('dsine_multi' if args.multiscale_normals else 'dsine_flip') if direct is not None else args.normals
         data.update(depth=z,normal=n,valid=valid)
         info.update(size=args.size,valid_fraction=float(valid.mean()))
         write_cloud(out/'cloud.ply',xyz,bgr[:,:,::-1])
@@ -163,14 +167,11 @@ if __name__ == '__main__':
     p.add_argument('input',type=Path,nargs='?',default=ROOT/'assets/room.png')
     p.add_argument('--out',type=Path,default=ROOT/'output')
     p.add_argument('--size',type=int)
-    mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--enhanced", action="store_true", help="flip fusion and far-depth extrapolation (default)")
-    mode.add_argument("--legacy", dest="enhanced", action="store_false", help="previous single-pass geometry")
-    p.set_defaults(enhanced=True)
     p.add_argument('--K',type=float,nargs=4)
     p.add_argument('--baseline',action='store_true')
-    p.add_argument('--normals',choices=['baseline','plane','room'],default='room')
-    args = p.parse_args()
+    p.add_argument('--normals',choices=['baseline','plane','room'])
+    from normal_options import parse_modes
+    args = parse_modes(p)
     if args.size is None:
         args.size = 518 if args.enhanced else 392
     src = args.input
@@ -179,9 +180,15 @@ if __name__ == '__main__':
              and not f.resolve().is_relative_to(args.out.resolve()))
     if not files:
         p.error('No input RGB files')
+    direct = None
+    if args.direct_normals:
+        if args.baseline:
+            p.error("--direct-normals requires depth estimation")
+        from direct_normal import load_direct
+        direct = load_direct()
     model = None if args.baseline else load_model()
     for f in files:
-        process(f,args.out/(f.relative_to(src).parent if src.is_dir() else '')/f.stem,args,model)
+        process(f,args.out/(f.relative_to(src).parent if src.is_dir() else '')/f.stem,args,model,direct)
     if model:
         import torch
         if torch.cuda.is_available():
